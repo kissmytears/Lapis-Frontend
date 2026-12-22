@@ -1,0 +1,35 @@
+name: Deploy to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx vite build --base=/Lapis-Frontend/
+      - name: Fix absolute asset paths for Pages subpath
+        run: |
+          find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.json' \) -exec sed -i -E "s#([\"'`])/(abyssal|theme-assets|pet-sprites|room-art|defaults|parlor-assets)/#\1/Lapis-Frontend/\2/#g; s#([\"'`])/(app-icon|favicon|manifest|pet-house|wishing-well|icons|fonts-mirror|parlor\.html|wearable-sw)#\1/Lapis-Frontend/\2#g" {} +
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
